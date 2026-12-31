@@ -3,6 +3,7 @@ import { loadImage, cutout, measure, toBlob } from "./cut.js";
 /* Kossé j'mets? — deux roues, hauts en haut, bas en bas. Tout reste sur ce téléphone. */
 const DEMO = [];
 const DEMO_ID = new Set();
+const $ = id => document.getElementById(id);
 const mod = (a, n) => ((a % n) + n) % n;
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 const setText = (e, t) => { if (e.textContent !== t) e.textContent = t; };
