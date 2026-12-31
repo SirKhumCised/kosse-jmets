@@ -320,6 +320,38 @@ partsEl.addEventListener("click", e => {
   const b = e.target.closest(".pr"); if (b) { unlock(); const wh = b.dataset.k === "top" ? Wt : Wb, dl = near(+b.dataset.i - curIdx(wh), wh.n); if (dl) turn(wh, dl); }
 });
 const weekEl = $("week");
+/* historique : un mois à la fois, touche une journée pour voir ce qui a été porté */
+const MOL = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+let histM = new Date(new Date().getFullYear(), new Date().getMonth(), 1), histSel = ymd(new Date());
+const histEl = $("hist");
+function renderHist() {
+  const now = new Date(), tk = ymd(now), y = histM.getFullYear(), m = histM.getMonth(), first = new Date(y, m, 1), days = new Date(y, m + 1, 0).getDate();
+  histEl.textContent = "";
+  const hm = el("div", "hm"), pv = el("button", null, "‹"), nx = el("button", null, "›"); pv.type = nx.type = "button"; pv.dataset.mv = "-1"; nx.dataset.mv = "1";
+  pv.setAttribute("aria-label", "Mois précédent"); nx.setAttribute("aria-label", "Mois suivant"); nx.disabled = y > now.getFullYear() || (y === now.getFullYear() && m >= now.getMonth());
+  hm.append(pv, el("b", null, MOL[m] + " " + y), nx); histEl.append(hm);
+  const g = el("div", "hg"); for (const d of ["D", "L", "M", "M", "J", "V", "S"]) g.append(el("span", "wdh", d));
+  for (let i = 0; i < first.getDay(); i++) g.append(el("span"));
+  for (let d = 1; d <= days; d++) {
+    const k = y + "-" + pad(m + 1) + "-" + pad(d), v = S.log[k], b = el("button", (k === tk ? "td " : "") + (k === histSel ? "sel" : "")); b.type = "button"; b.dataset.k = k;
+    b.append(el("span", null, String(d)));
+    if (v) { const a = BY.get(v[0]), c = BY.get(v[1]), ch = el("i"); ch.style.setProperty("--a", a ? a.tone : "#999"); ch.style.setProperty("--b", c ? c.tone : "#999"); b.append(ch); b.setAttribute("aria-label", d + " " + MOL[m] + " : " + codeOf(v[0]) + " + " + codeOf(v[1])); }
+    if (k > tk) b.disabled = true;
+    g.append(b);
+  }
+  histEl.append(g);
+  const hd = el("div", "hd"), v = S.log[histSel], [yy, mm, dd] = histSel.split("-").map(Number), dt = new Date(yy, mm - 1, dd);
+  hd.append(el("b", null, fmt(dt) + " : "));
+  if (v) { hd.append(codeOf(v[0]) + " + " + codeOf(v[1])); if (BY.has(v[0]) && BY.has(v[1])) { const go = el("button", null, "Mettre sur les roues"); go.type = "button"; go.dataset.t = v[0]; go.dataset.b = v[1]; hd.append(go); } }
+  else hd.append("rien de noté");
+  histEl.append(hd);
+}
+histEl.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b || b.disabled) return;
+  if (b.dataset.mv) { histM = new Date(histM.getFullYear(), histM.getMonth() + +b.dataset.mv, 1); renderHist(); return; }
+  if (b.dataset.t) { unlock(); sheet(""); Wt.hold = Wb.hold = false; gotoIds(b.dataset.t, b.dataset.b); toast("C'est sur les roues"); return; }
+  if (b.dataset.k) { histSel = b.dataset.k; renderHist(); }
+});
 weekEl.addEventListener("click", e => { const b = e.target.closest("button"); if (b && b.dataset.t) { unlock(); gotoIds(b.dataset.t, b.dataset.b); } });
 
 function codesInto(node, a, b) { node.textContent = ""; node.append(a, el("i", null, "×"), b); }
@@ -376,7 +408,7 @@ function renderAll() {
   // closet list, wheel tags, header
   for (const it of [...TOPS, ...BOTS]) { const r = partRows[it.id]; if (!r) continue; const w = isDirty(it); r.li.className = (w ? "dirty " : "") + (it === T || it === B ? "on" : ""); setText(r.pw, "×" + (per[it.id] || 0)); r.w.setAttribute("aria-pressed", w); }
   for (const w of [Wt, Wb]) w.els.forEach((e, i) => { e.classList.toggle("dirty", isDirty(w.items[i])); e.classList.toggle("held", w.hold && i === curIdx(w) && !spinning); });
-  renderFavs();
+  renderFavs(); renderHist();
   const lb = $("laundry"), dn = S.dirty.filter(c => BY.has(c)).length; setText(lb, "Lavage fait (" + dn + ")"); lb.disabled = !dn;
   const f = $("formula"); f.textContent = ""; f.append(NT + (NT === 1 ? " haut × " : " hauts × ") + NB + " bas = " + NT * NB + (NT * NB === 1 ? " agencement · " : " agencements · "), el("em", null, "fais tourner"));
 }
