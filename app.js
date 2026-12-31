@@ -316,7 +316,7 @@ function renderAll() {
   const tg = (b, on, a, z, off) => { b.setAttribute("aria-pressed", on); setText(b, on ? z : a); b.disabled = off; };
   tg($("hTop"), Wt.hold, "Garder", "Gardé ✓", Wt.n < 2 || spinning); tg($("hBot"), Wb.hold, "Garder", "Gardé ✓", Wb.n < 2 || spinning);
   tg($("wTop"), isDirty(T), "Au lavage", "Au lavage ✓", !T || spinning); tg($("wBot"), isDirty(B), "Au lavage", "Au lavage ✓", !B || spinning);
-  const bw = $("bWear"); bw.disabled = !T || !B || spinning; bw.setAttribute("aria-pressed", wornNow); setText(bw, wornNow ? "Porté aujourd'hui ✓" : "Je porte ça");
+  const bw = $("bWear"); bw.disabled = !T || !B || spinning; bw.setAttribute("aria-pressed", wornNow); setText(bw, wornNow ? "Porté ✓" : "Je porte ça");
   $("bSpin").disabled = spinning;
   // log
   const cleanT = TOPS.filter(x => !isDirty(x)).length, cleanB = BOTS.filter(x => !isDirty(x)).length, nd = NT + NB - cleanT - cleanB;
