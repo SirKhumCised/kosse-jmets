@@ -68,9 +68,9 @@ header.top{display:flex;align-items:center;flex:none;border-bottom:1px solid var
 .g .tag{position:absolute;left:50%;top:-20px;transform:translateX(-50%);white-space:nowrap;font-size:10px;color:var(--ink2);opacity:var(--f,0);pointer-events:none}
 .g.bot .tag{left:auto;right:-8px;top:10px;transform:translateX(100%)}
 .g.held .tag,.g.dirty .tag{opacity:1;color:var(--signal)}
-.g.held .tag::after{content:" · gardé"}
+.g.held .tag::after{content:" · bloqué"}
 .g.dirty .tag::after{content:" · au lavage"}
-.g.held.dirty .tag::after{content:" · gardé · au lavage"}
+.g.held.dirty .tag::after{content:" · bloqué · au lavage"}
 .g .stamp{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%) rotate(-10deg);padding:3px 12px 4px;border:2px solid var(--signal);color:var(--signal);background:rgba(241,242,238,.88);font:800 26px/1 var(--disp);letter-spacing:.16em;display:none;pointer-events:none;white-space:nowrap}
 .g.bot .stamp{top:30%}
 .g.dirty .stamp{display:block;opacity:calc(1 - var(--f,0)*.75)}
@@ -128,7 +128,7 @@ header.top{display:flex;align-items:center;flex:none;border-bottom:1px solid var
   <h2>Les 7 derniers jours</h2>
   <ol id="week"></ol>
   <h2>Comment ça marche</h2>
-  <p class="why"><b>Tourner</b> arrête chaque roue sur un morceau propre, choisi au hasard. Tous les hauts peuvent aller avec tous les bas. <b>Garder</b> bloque un morceau pis fait tourner juste l'autre roue. Ce qui est <b>au lavage</b> reste de côté jusqu'à <b>Lavage fait</b>.</p>
+  <p class="why"><b>Tourner</b> arrête chaque roue sur un morceau propre, choisi au hasard. Tous les hauts peuvent aller avec tous les bas. <b>Bloquer ce haut</b> ou <b>Bloquer ce bas</b> garde ce morceau-là en place pis fait tourner juste l'autre roue. Ce qui est <b>au lavage</b> reste de côté jusqu'à <b>Lavage fait</b>.</p>
   <p class="why"><button class="lnk" id="snd2" type="button">Son : oui</button></p>
 </aside>
 
@@ -262,8 +262,8 @@ header.top{display:flex;align-items:center;flex:none;border-bottom:1px solid var
   <div id="pOut" aria-live="polite"><div id="pCodes">&nbsp;</div><div id="pRead">&nbsp;</div></div>
   <div id="pAct"><button id="bBan" class="ico" type="button" aria-pressed="false" aria-label="Ne plus jamais proposer ce combo">✕</button><button id="bFav" class="ico" type="button" aria-pressed="false" aria-label="Ajouter aux favoris">♡</button><button id="bWear" type="button" aria-pressed="false">Je porte ça</button></div>
   <div id="pNames">
-    <div class="nm"><span id="pTop">&nbsp;</span><button class="tg" id="hTop" type="button" aria-pressed="false">Garder</button><button class="tg dty" id="wTop" type="button" aria-pressed="false">Au lavage</button></div>
-    <div class="nm"><span id="pBot">&nbsp;</span><button class="tg" id="hBot" type="button" aria-pressed="false">Garder</button><button class="tg dty" id="wBot" type="button" aria-pressed="false">Au lavage</button></div>
+    <div class="nm"><span id="pTop">&nbsp;</span><button class="tg" id="hTop" type="button" aria-pressed="false">Bloquer ce haut</button><button class="tg dty" id="wTop" type="button" aria-pressed="false">Au lavage</button></div>
+    <div class="nm"><span id="pBot">&nbsp;</span><button class="tg" id="hBot" type="button" aria-pressed="false">Bloquer ce bas</button><button class="tg dty" id="wBot" type="button" aria-pressed="false">Au lavage</button></div>
   </div>
   <div id="toast" role="status"></div>
 </footer>
@@ -418,6 +418,6 @@ header.top{background:rgba(244,246,239,.94)}
 @media (max-width:820px){.mark span{display:none}#snd{display:none}#add{display:inline-block!important}.tools button{padding:0 11px;font-size:12.5px}.mark b{font-size:20px}}
 @media (max-width:600px){#bSpin{font-size:19px;border-radius:999px}#pCodes{font-size:17px}#pRead{font-size:12px}}
 </style>
-<script type="module" src="app.js?v=6"></script>
+<script type="module" src="app.js?v=7"></script>
 </body>
 </html>

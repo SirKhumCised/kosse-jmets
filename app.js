@@ -334,7 +334,7 @@ function renderAll() {
   const nm = (node, it, empty) => { node.textContent = ""; if (!it) { node.textContent = empty; return; } node.append(el("b", null, it.c), full(it)); };
   nm($("pTop"), spinning && !Wt.hold ? null : T, spinning ? "…" : "Pas encore de hauts"); nm($("pBot"), spinning && !Wb.hold ? null : B, spinning ? "…" : "Pas encore de bas");
   const tg = (b, on, a, z, off) => { b.setAttribute("aria-pressed", on); setText(b, on ? z : a); b.disabled = off; };
-  tg($("hTop"), Wt.hold, "Garder", "Gardé ✓", Wt.n < 2 || spinning); tg($("hBot"), Wb.hold, "Garder", "Gardé ✓", Wb.n < 2 || spinning);
+  tg($("hTop"), Wt.hold, "Bloquer ce haut", "Haut bloqué ✓", Wt.n < 2 || spinning); tg($("hBot"), Wb.hold, "Bloquer ce bas", "Bas bloqué ✓", Wb.n < 2 || spinning);
   tg($("wTop"), isDirty(T), "Au lavage", "Au lavage ✓", !T || spinning); tg($("wBot"), isDirty(B), "Au lavage", "Au lavage ✓", !B || spinning);
   const bw = $("bWear"); bw.disabled = !T || !B || spinning; bw.setAttribute("aria-pressed", wornNow); setText(bw, wornNow ? "Porté ✓" : "Je porte ça");
   $("bSpin").disabled = spinning;
