@@ -113,8 +113,10 @@ function layout() {
   G.cx = G.W / 2; G.cy = y0 + (y1 - y0 - used) / 2 + (TOPMAX - OV) * G.p;
   const n1 = nv(Wt), n2 = nv(Wb); G.R1 = n1 * G.p / (2 * Math.PI); G.R2 = n2 * G.p / (2 * Math.PI);
   const size = (e, w, h, ox, oy) => { e._w = w; e._h = h; e.style.width = w + "px"; e.style.height = h + "px"; e.style.transformOrigin = ox + "px " + oy + "px"; };
-  TOPS.forEach((it, i) => { const w = .5 * G.p / it.bw, h = w * it.h / it.w; size(Wt.els[i], w, h, it.ax * w, h); });
-  BOTS.forEach((it, i) => { const w = .4 * G.p / it.ww, h = w * it.h / it.w; size(Wb.els[i], w, h, it.ax * w, 0); });
+  /* every piece fits the same frame, whatever the shape or size of its photo: nothing is cropped, proportions are kept */
+  const fit = (it, bw, bh) => { const k = Math.min(bw / it.w, bh / it.h); return [it.w * k, it.h * k]; };
+  TOPS.forEach((it, i) => { const [w, h] = fit(it, .86 * G.p, .84 * G.p); size(Wt.els[i], w, h, it.ax * w, h); });
+  BOTS.forEach((it, i) => { const [w, h] = fit(it, .74 * G.p, .98 * G.p); size(Wb.els[i], w, h, it.ax * w, 0); });
   if (Wt.ph) size(Wt.ph, .46 * G.p, .276 * G.p, .23 * G.p, .276 * G.p); if (Wb.ph) size(Wb.ph, .46 * G.p, .276 * G.p, .23 * G.p, 0);
   const m1 = 2 * G.R1 / (n1 * 5), m2 = 2 * G.R2 / (n2 * 5);
   gT.innerHTML = '<path class="body" d="' + gearPath(G.R1, n1 * 5, Math.PI / 2) + '"/><circle class="pitch" r="' + G.R1.toFixed(1) + '"/><circle r="' + (G.R1 - m1 * 2.6).toFixed(1) + '"/>' + spokes(G.R1, n1, G.R1 - m1 * 2.6, G.R1 - m1 * 2.6 - G.p * 1.25, Math.PI / 2);
