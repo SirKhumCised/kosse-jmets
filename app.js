@@ -408,7 +408,7 @@ function pairRow(k, kind) {
 }
 let favSig = "";
 function renderFavs() {
-  const sig = S.fav.join() + "#" + S.ban.join() + "#" + [...BY.keys()].join(); if (sig === favSig) return; favSig = sig;
+  const sig = S.fav.join() + "#" + S.ban.join() + "#" + [...BY.keys()].join() + "#" + urls.size; if (sig === favSig) return; favSig = sig;
   favEl.textContent = ""; banEl.textContent = "";
   const fv = S.fav.map(k => pairRow(k, "fav")).filter(Boolean), bn = S.ban.map(k => pairRow(k, "ban")).filter(Boolean);
   if (fv.length) favEl.append(...fv); else favEl.append(el("li", "empty", "Pas encore de favoris. Quand un combo te plaît, touche ♡ sous les roues."));
