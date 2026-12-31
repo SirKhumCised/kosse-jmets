@@ -121,6 +121,8 @@ function layout() {
   const m1 = 2 * G.R1 / (n1 * 5), m2 = 2 * G.R2 / (n2 * 5);
   gT.innerHTML = '<path class="body" d="' + gearPath(G.R1, n1 * 5, Math.PI / 2) + '"/><circle class="pitch" r="' + G.R1.toFixed(1) + '"/><circle r="' + (G.R1 - m1 * 2.6).toFixed(1) + '"/>' + spokes(G.R1, n1, G.R1 - m1 * 2.6, G.R1 - m1 * 2.6 - G.p * 1.25, Math.PI / 2);
   gB.innerHTML = '<path class="body" d="' + gearPath(G.R2, n2 * 5, -Math.PI / 2 + Math.PI / (n2 * 5)) + '"/><circle class="pitch" r="' + G.R2.toFixed(1) + '"/><circle r="' + (G.R2 - m2 * 2.6).toFixed(1) + '"/><circle r="' + (G.p * .2).toFixed(1) + '"/><circle r="' + (G.p * .05).toFixed(1) + '"/>' + spokes(G.R2, n2, G.R2 - m2 * 2.6, G.p * .2, -Math.PI / 2);
+  const yT = G.cy - .42 * G.p, yB = G.cy + .5 * G.p, ax = Math.max(8, G.cx - Math.min(G.W / 2 - 8, .62 * G.p) );
+  for (const [id, x, y] of [["aTL", ax, yT], ["aTR", G.W - ax, yT], ["aBL", ax, yB], ["aBR", G.W - ax, yB]]) { const b = $(id); b.style.left = x + "px"; b.style.top = y + "px"; }
   const pl = $("ptL"), pr = $("ptR"); pl.style.left = (G.cx - .44 * G.p) + "px"; pr.style.left = (G.cx + .44 * G.p) + "px"; pl.style.top = pr.style.top = G.cy + "px";
   draw();
 }
@@ -222,7 +224,7 @@ function spin() {
 /* drag a wheel on its own; press a neighbour to bring it to the centre */
 let dg = null;
 stage.addEventListener("pointerdown", e => {
-  if (e.button || spinning) return; const r = stage.getBoundingClientRect();
+  if (e.button || spinning || e.target.closest(".arw")) return; const r = stage.getBoundingClientRect();
   dg = { x0: e.clientX, w: e.clientY - r.top < G.cy ? Wt : Wb, moved: false, p0: 0, lx: e.clientX, lt: performance.now(), v: 0, tgt: e.target };
   try { stage.setPointerCapture(e.pointerId); } catch (_) { }
 });
@@ -338,6 +340,7 @@ function renderAll() {
   tg($("wTop"), isDirty(T), "Au lavage", "Au lavage ✓", !T || spinning); tg($("wBot"), isDirty(B), "Au lavage", "Au lavage ✓", !B || spinning);
   const bw = $("bWear"); bw.disabled = !T || !B || spinning; bw.setAttribute("aria-pressed", wornNow); setText(bw, wornNow ? "Porté ✓" : "Je porte ça");
   $("bSpin").disabled = spinning;
+  for (const [id, w] of [["aTL", Wt], ["aTR", Wt], ["aBL", Wb], ["aBR", Wb]]) $(id).hidden = w.n < 2 || spinning;
   // log
   const cleanT = TOPS.filter(x => !isDirty(x)).length, cleanB = BOTS.filter(x => !isDirty(x)).length, nd = NT + NB - cleanT - cleanB;
   let wornFits = 0; for (const t of TOPS) for (const b of BOTS) if (pair[t.id + "|" + b.id]) wornFits++;
@@ -395,6 +398,7 @@ $("hTop").onclick = () => { Wt.hold = !Wt.hold; renderAll(); }; $("hBot").onclic
 $("wTop").onclick = () => { const T = curItem(Wt); if (T) toggleDirty(T.id); }; $("wBot").onclick = () => { const B = curItem(Wb); if (B) toggleDirty(B.id); };
 $("laundry").onclick = () => { const k = S.dirty.filter(c => BY.has(c)).length; S.dirty = []; save(); renderAll(); toast(k + (k === 1 ? " morceau propre, de retour dans les roues" : " morceaux propres, de retour dans les roues")); };
 $("bSpin").onclick = spin;
+for (const [id, w, d] of [["aTL", Wt, -1], ["aTR", Wt, 1], ["aBL", Wb, -1], ["aBR", Wb, 1]]) $(id).onclick = () => { unlock(); turn(w, d); };
 function togglePair(list, T, B) { const k = pk(T.id, B.id), i = list.indexOf(k); if (i < 0) list.push(k); else list.splice(i, 1); return i < 0; }
 $("bFav").onclick = () => { unlock(); const T = curItem(Wt), B = curItem(Wb); if (!T || !B || spinning) return; const added = togglePair(S.fav, T, B); if (added) S.ban = S.ban.filter(k => k !== pk(T.id, B.id)); save(); renderAll(); toast(added ? "Ajouté à tes favoris ♥" : "Enlevé des favoris"); };
 $("bBan").onclick = () => { unlock(); const T = curItem(Wt), B = curItem(Wb); if (!T || !B || spinning) return; const added = togglePair(S.ban, T, B); if (added) S.fav = S.fav.filter(k => k !== pk(T.id, B.id)); save(); renderAll(); toast(added ? "Ce combo-là ne reviendra plus. Tu peux le ramener dans Favoris." : "Combo ramené dans les roues"); };
@@ -439,7 +443,7 @@ function sheet(name) {
 }
 $("nav").addEventListener("click", e => { const b = e.target.closest("button"); if (b) sheet(document.body.dataset.sheet === b.dataset.sheet ? "" : b.dataset.sheet); });
 $("scrim").onclick = () => sheet("");
-if (matchMedia("(pointer:coarse)").matches) $("hint").textContent = "Fais tourner, ou glisse une roue avec ton doigt";
+if (matchMedia("(pointer:coarse)").matches) $("hint").textContent = "Glisse une roue avec ton doigt, ou touche les flèches";
 
 /* ───────────── adding a piece from a photo ───────────── */
 const D = { queue: [], src: null, res: null, raf: 0, added: 0, busy: false };
@@ -502,4 +506,4 @@ let dayKey = ymd(new Date());
 setInterval(() => { const k = ymd(new Date()); if (k !== dayKey) { dayKey = k; renderAll(); } }, 60000);
 loadOwn().then(() => { if (S.own.some(x => urls.has(x.id))) rebuild(); storeNote(); });
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }
-if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("./sw.js").catch(() => { });
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).then(r => r.update()).catch(() => { });
