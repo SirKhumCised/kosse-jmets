@@ -406,7 +406,7 @@ function renderAll() {
   rowLabels.forEach((r, i) => r.classList.toggle("on", i === ti && !spinning)); headEls.forEach((h, i) => h.classList.toggle("on", i === bi && !spinning));
   const ms = $("mStat"); ms.textContent = ""; ms.append(el("b", null, String(wornFits)), " agencements portés sur " + NT * NB);
   // closet list, wheel tags, header
-  for (const it of [...TOPS, ...BOTS]) { const r = partRows[it.id]; if (!r) continue; const w = isDirty(it); r.li.className = (w ? "dirty " : "") + (it === T || it === B ? "on" : ""); setText(r.pw, "×" + (per[it.id] || 0)); r.w.setAttribute("aria-pressed", w); }
+  for (const it of [...TOPS, ...BOTS]) { const r = partRows[it.id]; if (!r) continue; const w = isDirty(it); r.li.className = (w ? "dirty " : "") + (it === T || it === B ? "on" : ""); setText(r.pw, (per[it.id] || 0) ? "porté " + per[it.id] + " fois" : ""); r.w.setAttribute("aria-pressed", w); }
   for (const w of [Wt, Wb]) w.els.forEach((e, i) => { e.classList.toggle("dirty", isDirty(w.items[i])); e.classList.toggle("held", w.hold && i === curIdx(w) && !spinning); });
   renderFavs(); renderHist();
   const lb = $("laundry"), dn = S.dirty.filter(c => BY.has(c)).length; setText(lb, "Lavage fait (" + dn + ")"); lb.disabled = !dn;
