@@ -1,4 +1,5 @@
 import { loadImage, cutout, measure, toBlob } from "./cut.js";
+import { makeBackup, readBackup, blobToDataURL, dataURLToBlob } from "./backup.js";
 
 /* Kossé j'mets? — deux roues, hauts en haut, bas en bas. Tout reste sur ce téléphone. */
 const DEMO = [];
@@ -55,7 +56,7 @@ async function loadOwn() {
 
 function save() { localSave(); }
 function storeNote() {
-  $("store").textContent = keeps ? "Tes morceaux pis ton journal restent juste sur ce téléphone. Rien n'est envoyé nulle part." : "Ce navigateur ne garde pas les photos : ce que tu ajoutes va disparaître si tu fermes l'appli.";
+  $("store").textContent = keeps ? "Tout reste juste sur ce téléphone, rien n'est envoyé nulle part. Fais une copie de temps en temps, surtout avant de changer de téléphone." : "Ce navigateur ne garde pas les photos : ce que tu ajoutes va disparaître si tu fermes l'appli.";
 }
 
 /* ───────────── the closet and its two wheels ───────────── */
@@ -526,6 +527,39 @@ $("dlgF").addEventListener("submit", async e => {
 });
 $("dSkip").onclick = nextPhoto; $("dClose").onclick = closeDlg;
 $("dlg").addEventListener("pointerdown", e => { if (e.target === $("dlg")) closeDlg(); });
+/* ───────────── copie de sauvegarde : tout dans un seul fichier, photos comprises ───────────── */
+async function exportBackup() {
+  const btn = $("bkOut"); btn.disabled = true;
+  try {
+    const photos = {};
+    for (const x of S.own) { let b = blobs.get(x.id); if (!b) { try { const r = await idb.get(x.id); b = r && r.blob; } catch (e) { } } if (b) photos[x.id] = await blobToDataURL(b); }
+    const blob = new Blob([JSON.stringify(makeBackup(S, photos))], { type: "application/json" }), name = "kosse-jmets-sauvegarde-" + ymd(new Date()) + ".json";
+    const n = Object.keys(photos).length, mb = Math.max(.1, blob.size / 1048576).toFixed(1).replace(".", ",");
+    let file = null; try { file = new File([blob], name, { type: "application/json" }); } catch (e) { }
+    if (file && navigator.canShare && matchMedia("(pointer:coarse)").matches && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: "Kossé j'mets : copie de sauvegarde" }); toast("Copie faite : " + n + " morceaux (" + mb + " Mo)"); return; }
+      catch (e) { if (e && e.name === "AbortError") return; }
+    }
+    const url = URL.createObjectURL(blob), a = document.createElement("a"); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+    toast("Copie prête : " + n + " morceaux (" + mb + " Mo). Garde le fichier en lieu sûr.");
+  } catch (e) { toast("La copie n'a pas pu être faite. Réessaie."); }
+  finally { btn.disabled = false; }
+}
+async function importBackup(file) {
+  try {
+    if (!file || file.size > 150 * 1048576) throw new Error("taille");
+    const { state, photos } = readBackup(JSON.parse(await file.text())), own = cleanOwn(state.own).filter(x => photos[x.id]);
+    if (!confirm("Remplacer tout ce qui est dans l'appli par cette copie (" + own.length + " morceaux) ?")) return;
+    for (const x of S.own) { idb.del(x.id).catch(() => { }); const u = urls.get(x.id); if (u) URL.revokeObjectURL(u); }
+    urls.clear(); blobs.clear(); synced.clear();
+    S.log = cleanLog(state.log); S.dirty = cleanIds(state.dirty); S.hidden = []; S.own = own; S.sound = state.sound !== false; S.ban = cleanPairs(state.ban); S.fav = cleanPairs(state.fav);
+    for (const x of S.own) { const b = dataURLToBlob(photos[x.id]); blobs.set(x.id, b); urls.set(x.id, URL.createObjectURL(b)); try { await idb.put(x.id, { blob: b, synced: false }); } catch (e) { keeps = false; } }
+    save(); favSig = ""; rebuild(); sndShow(); toast("Copie récupérée : " + S.own.length + " morceaux, journal pis favoris compris");
+  } catch (e) { toast("Ce fichier-là n'est pas une copie de Kossé j'mets."); }
+}
+$("bkOut").onclick = exportBackup;
+$("bkIn").onclick = () => $("bkFile").click();
+$("bkFile").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (f) importBackup(f); });
 $("add").onclick = () => openDlg(); $("addRow").onclick = () => openDlg();
 
 /* ───────────── start ───────────── */
