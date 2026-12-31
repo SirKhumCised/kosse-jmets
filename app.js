@@ -18,7 +18,9 @@ const ISO = /^\d{4}-\d\d-\d\d$/, HEX = /^#[0-9a-f]{6}$/i, UID = /^u-[a-z0-9]{4,1
 
 /* ───────────── state: this browser first; a signed-in viewer who may write also gets a private copy that follows them ───────────── */
 const KEY = "kosse-jmets-v1";
-let S = { v: 2, log: {}, dirty: [], hidden: [], own: [], sound: true };
+let S = { v: 2, log: {}, dirty: [], hidden: [], own: [], sound: true, ban: [], fav: [] };
+const cleanPairs = a => Array.isArray(a) ? [...new Set(a.filter(c => typeof c === "string" && c.length <= 34 && c.split("|").length === 2))].slice(0, 3000) : [];
+const pk = (t, b) => t + "|" + b;
 const num = (v, a, b, d) => typeof v === "number" && isFinite(v) ? Math.min(b, Math.max(a, v)) : d;
 const str = (v, n) => typeof v === "string" ? v.slice(0, n) : "";
 function cleanOwn(a) {
@@ -34,7 +36,7 @@ const cleanLog = o => { const r = {}; if (o && typeof o === "object") for (const
 const localSave = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } };
 try {
   const r = JSON.parse(localStorage.getItem(KEY) || "null");
-  if (r && r.v === 2) { S.log = cleanLog(r.log); S.dirty = cleanIds(r.dirty); S.hidden = cleanIds(r.hidden).filter(c => DEMO_ID.has(c)); S.own = cleanOwn(r.own); S.sound = r.sound !== false; }
+  if (r && r.v === 2) { S.log = cleanLog(r.log); S.dirty = cleanIds(r.dirty); S.hidden = cleanIds(r.hidden).filter(c => DEMO_ID.has(c)); S.own = cleanOwn(r.own); S.sound = r.sound !== false; S.ban = cleanPairs(r.ban); S.fav = cleanPairs(r.fav); }
 } catch (e) { }
 
 /* photos of added pieces live in the browser's database, keyed by piece id */
@@ -65,6 +67,8 @@ const curIdx = w => w.n ? mod(w.tgt, w.n) : -1, curItem = w => w.n ? w.items[mod
 const near = (d, n) => { d = mod(d, n); return d > n / 2 ? d - n : d; };
 const nv = w => Math.max(w.n, 7);                          // a wheel is drawn with at least seven teeth, so a small closet still sits on a wide arc
 const isDirty = it => !!it && S.dirty.includes(it.id);
+const isBan = (T, B) => !!T && !!B && S.ban.includes(pk(T.id, B.id));
+const isFav = (T, B) => !!T && !!B && S.fav.includes(pk(T.id, B.id));
 let spinning = false;
 
 const stage = $("stage"), rail = $("rail"), gT = $("gT"), gB = $("gB");
@@ -185,17 +189,28 @@ function spin() {
   if (!Wt.n || !Wb.n) { toast("Ajoute un haut pis un bas avant"); return; }
   if (Wt.hold && Wb.hold) { toast("Les deux roues sont bloquées. Libère-en une pour tourner."); return; }
   const now = performance.now(); let moved = false; const notes = [];
-  for (const w of [Wt, Wb]) {
-    if (w.hold) continue; const cur = curIdx(w), name = w === Wt ? "haut" : "bas";
-    let pool = []; for (let i = 0; i < w.n; i++) if (i !== cur && !isDirty(w.items[i])) pool.push(i);
-    if (!pool.length) {
-      if (!isDirty(w.items[cur]) || w.n < 2) { notes.push(w.n < 2 ? "Juste un " + name + " dans le garde-robe" : "Juste un " + name + " propre"); continue; }
-      for (let i = 0; i < w.n; i++) if (i !== cur) pool.push(i); notes.push("Tous les " + (w === Wt ? "hauts" : "bas") + " sont au lavage");
-    }
-    let k = mod(pool[Math.floor(Math.random() * pool.length)] - cur, w.n); const least = w === Wt ? 13 : 17; while (k < least) k += w.n;
+  /* each free wheel may land on any clean piece; a pair she crossed out with ✕ is never proposed */
+  const pools = [Wt, Wb].map(w => {
+    const cur = curIdx(w), name = w === Wt ? "haut" : "bas";
+    if (w.hold) return [cur];
+    if (w.n < 2) notes.push("Juste un " + name + " dans le garde-robe");
+    let p = []; for (let i = 0; i < w.n; i++) if (!isDirty(w.items[i])) p.push(i);
+    if (!p.length) { notes.push("Tous les " + (w === Wt ? "hauts" : "bas") + " sont au lavage"); for (let i = 0; i < w.n; i++) p.push(i); }
+    return p;
+  });
+  const cT = curIdx(Wt), cB = curIdx(Wb), all = [];
+  for (const t of pools[0]) for (const b of pools[1]) if (!S.ban.includes(pk(TOPS[t].id, BOTS[b].id))) all.push([t, b]);
+  if (!all.length) { toast("Tous les combos possibles sont bannis. Ramène-en un dans Favoris, ou lave du linge."); return; }
+  let pick = all.filter(([t, b]) => (Wt.hold || t !== cT || Wt.n < 2) && (Wb.hold || b !== cB || Wb.n < 2));
+  if (!pick.length) pick = all.filter(([t, b]) => t !== cT || b !== cB);
+  if (!pick.length) pick = all;
+  const [tT, tB] = pick[Math.floor(Math.random() * pick.length)];
+  [[Wt, tT], [Wb, tB]].forEach(([w, target]) => {
+    if (w.hold) return;
+    let k = mod(target - curIdx(w), w.n); const least = w === Wt ? 13 : 17; while (k < least) k += w.n;
     w.tgt += k; moved = true;
     if (still) { w.pos = w.tgt; w.last = Math.round(w.pos); } else w.spin = { from: w.pos, to: w.tgt, t0: now, dur: (w === Wt ? 1500 : 2150) + Math.min(700, k * 9) };
-  }
+  });
   if (notes.length) toast(notes.join(" · "));
   if (!moved) return;
   if (still) { renderAll(); draw(); return; }
@@ -310,7 +325,10 @@ function renderAll() {
   const wornNow = !!(today && T && B && today[0] === T.id && today[1] === B.id);
   // plate
   if (spinning) liveCodes(); else codesInto($("pCodes"), T ? T.c : "—", B ? B.c : "—");
-  setText($("pRead"), spinning ? "Ça tourne…" : T && B ? read(T, B) : "Ajoute un haut pis un bas pour commencer");
+  setText($("pRead"), spinning ? "Ça tourne…" : T && B ? (isBan(T, B) ? "Combo banni · " : isFav(T, B) ? "♥ Favori · " : "") + read(T, B) : "Ajoute un haut pis un bas pour commencer");
+  const bf = $("bFav"), bx = $("bBan"), on = !!(T && B) && !spinning, fv = isFav(T, B), bn = isBan(T, B);
+  bf.disabled = bx.disabled = !on; bf.setAttribute("aria-pressed", fv); bx.setAttribute("aria-pressed", bn);
+  setText(bf, fv ? "♥" : "♡"); bf.setAttribute("aria-label", fv ? "Enlever des favoris" : "Ajouter aux favoris"); bx.setAttribute("aria-label", bn ? "Ramener ce combo" : "Ne plus jamais proposer ce combo");
   const nm = (node, it, empty) => { node.textContent = ""; if (!it) { node.textContent = empty; return; } node.append(el("b", null, it.c), full(it)); };
   nm($("pTop"), spinning && !Wt.hold ? null : T, spinning ? "…" : "Pas encore de hauts"); nm($("pBot"), spinning && !Wb.hold ? null : B, spinning ? "…" : "Pas encore de bas");
   const tg = (b, on, a, z, off) => { b.setAttribute("aria-pressed", on); setText(b, on ? z : a); b.disabled = off; };
@@ -344,7 +362,7 @@ function renderAll() {
   // map
   const ti = curIdx(Wt), bi = curIdx(Wb);
   for (let t = 0; t < cells.length; t++) for (let b = 0; b < cells[t].length; b++) {
-    const c = cells[t][b], tt = TOPS[t], bb = BOTS[b], cnt = pair[tt.id + "|" + bb.id] || 0, cls = "c" + (t === ti && b === bi && !spinning ? " cur" : "") + (today && today[0] === tt.id && today[1] === bb.id ? " today" : "") + (cnt ? " worn" : "") + (isDirty(tt) || isDirty(bb) ? " dirty" : "");
+    const c = cells[t][b], tt = TOPS[t], bb = BOTS[b], cnt = pair[tt.id + "|" + bb.id] || 0, cls = "c" + (t === ti && b === bi && !spinning ? " cur" : "") + (today && today[0] === tt.id && today[1] === bb.id ? " today" : "") + (cnt ? " worn" : "") + (isDirty(tt) || isDirty(bb) ? " dirty" : "") + (S.ban.includes(pk(tt.id, bb.id)) ? " ban" : "") + (S.fav.includes(pk(tt.id, bb.id)) ? " fav" : "");
     if (c.className !== cls) c.className = cls;
     const tip = tt.c + " × " + bb.c + (cnt ? " · porté " + cnt + " fois" : "") + (isDirty(tt) || isDirty(bb) ? " · au lavage" : ""); if (c.title !== tip) { c.title = tip; c.setAttribute("aria-label", tip); }
   }
@@ -353,6 +371,7 @@ function renderAll() {
   // closet list, wheel tags, header
   for (const it of [...TOPS, ...BOTS]) { const r = partRows[it.id]; if (!r) continue; const w = isDirty(it); r.li.className = (w ? "dirty " : "") + (it === T || it === B ? "on" : ""); setText(r.pw, "×" + (per[it.id] || 0)); r.w.setAttribute("aria-pressed", w); }
   for (const w of [Wt, Wb]) w.els.forEach((e, i) => { e.classList.toggle("dirty", isDirty(w.items[i])); e.classList.toggle("held", w.hold && i === curIdx(w) && !spinning); });
+  renderFavs();
   const lb = $("laundry"), dn = S.dirty.filter(c => BY.has(c)).length; setText(lb, "Lavage fait (" + dn + ")"); lb.disabled = !dn;
   const f = $("formula"); f.textContent = ""; f.append(NT + (NT === 1 ? " haut × " : " hauts × ") + NB + " bas = " + NT * NB + (NT * NB === 1 ? " agencement · " : " agencements · "), el("em", null, "fais tourner"));
 }
@@ -368,12 +387,39 @@ function removePiece(id) {
     S.own = S.own.filter(x => x.id !== id); idb.del(id).catch(() => { }); const u = urls.get(id); if (u) URL.revokeObjectURL(u); urls.delete(id); blobs.delete(id);
     synced.delete(id);
   }
-  S.dirty = S.dirty.filter(c => c !== id); save(); rebuild(); toast((it.n || it.c) + " retiré du garde-robe");
+  S.dirty = S.dirty.filter(c => c !== id); S.ban = S.ban.filter(k => !k.split("|").includes(id)); S.fav = S.fav.filter(k => !k.split("|").includes(id)); save(); rebuild(); toast((it.n || it.c) + " retiré du garde-robe");
 }
 $("hTop").onclick = () => { Wt.hold = !Wt.hold; renderAll(); }; $("hBot").onclick = () => { Wb.hold = !Wb.hold; renderAll(); };
 $("wTop").onclick = () => { const T = curItem(Wt); if (T) toggleDirty(T.id); }; $("wBot").onclick = () => { const B = curItem(Wb); if (B) toggleDirty(B.id); };
 $("laundry").onclick = () => { const k = S.dirty.filter(c => BY.has(c)).length; S.dirty = []; save(); renderAll(); toast(k + (k === 1 ? " morceau propre, de retour dans les roues" : " morceaux propres, de retour dans les roues")); };
 $("bSpin").onclick = spin;
+function togglePair(list, T, B) { const k = pk(T.id, B.id), i = list.indexOf(k); if (i < 0) list.push(k); else list.splice(i, 1); return i < 0; }
+$("bFav").onclick = () => { unlock(); const T = curItem(Wt), B = curItem(Wb); if (!T || !B || spinning) return; const added = togglePair(S.fav, T, B); if (added) S.ban = S.ban.filter(k => k !== pk(T.id, B.id)); save(); renderAll(); toast(added ? "Ajouté à tes favoris ♥" : "Enlevé des favoris"); };
+$("bBan").onclick = () => { unlock(); const T = curItem(Wt), B = curItem(Wb); if (!T || !B || spinning) return; const added = togglePair(S.ban, T, B); if (added) S.fav = S.fav.filter(k => k !== pk(T.id, B.id)); save(); renderAll(); toast(added ? "Ce combo-là ne reviendra plus. Tu peux le ramener dans Favoris." : "Combo ramené dans les roues"); };
+const favEl = $("favs"), banEl = $("bans");
+function pairRow(k, kind) {
+  const [t, b] = k.split("|"), T = BY.get(t), B = BY.get(b); if (!T || !B) return null;
+  const li = el("li"), go = el("button", "pr"); go.type = "button"; go.dataset.t = t; go.dataset.b = b;
+  const th = el("span", "duo"); for (const it of [T, B]) { const src = urls.get(it.id); if (src) { const im = new Image(); im.alt = ""; im.src = src; th.append(im); } }
+  go.append(th, el("span", "pn", (T.n || T.c) + " + " + (B.n || B.c)));
+  const x = el("button", kind === "fav" ? "rm" : "tg", kind === "fav" ? "×" : "Ramener"); x.type = "button"; x.dataset.k = k; x.dataset.kind = kind;
+  x.setAttribute("aria-label", kind === "fav" ? "Enlever des favoris" : "Ramener ce combo dans les roues");
+  li.append(go, x); return li;
+}
+let favSig = "";
+function renderFavs() {
+  const sig = S.fav.join() + "#" + S.ban.join() + "#" + [...BY.keys()].join(); if (sig === favSig) return; favSig = sig;
+  favEl.textContent = ""; banEl.textContent = "";
+  const fv = S.fav.map(k => pairRow(k, "fav")).filter(Boolean), bn = S.ban.map(k => pairRow(k, "ban")).filter(Boolean);
+  if (fv.length) favEl.append(...fv); else favEl.append(el("li", "empty", "Pas encore de favoris. Quand un combo te plaît, touche ♡ sous les roues."));
+  if (bn.length) banEl.append(...bn); else banEl.append(el("li", "empty", "Aucun combo banni. Touche ✕ sous les roues pour qu'un combo ne revienne plus."));
+  setText($("tFav"), "Favoris · " + fv.length); setText($("hBan"), "Combos bannis · " + bn.length);
+}
+for (const box of [favEl, banEl]) box.addEventListener("click", e => {
+  const x = e.target.closest("[data-kind]");
+  if (x) { const list = x.dataset.kind === "fav" ? S.fav : S.ban, i = list.indexOf(x.dataset.k); if (i >= 0) list.splice(i, 1); save(); renderAll(); toast(x.dataset.kind === "fav" ? "Enlevé des favoris" : "Combo ramené dans les roues"); return; }
+  const g = e.target.closest(".pr"); if (g) { unlock(); sheet(""); Wt.hold = Wb.hold = false; gotoIds(g.dataset.t, g.dataset.b); toast("C'est sur les roues"); }
+});
 $("bWear").onclick = () => {
   unlock(); const T = curItem(Wt), B = curItem(Wb); if (!T || !B || spinning) return; const key = ymd(new Date()), v = S.log[key];
   if (v && v[0] === T.id && v[1] === B.id) { delete S.log[key]; save(); renderAll(); toast("Enlevé d'aujourd'hui"); return; }
@@ -382,12 +428,12 @@ $("bWear").onclick = () => {
 const sndShow = () => { for (const b of [$("snd"), $("snd2")]) { b.setAttribute("aria-pressed", S.sound); b.textContent = S.sound ? "Son : oui" : "Son : non"; } };
 $("snd").onclick = $("snd2").onclick = () => { S.sound = !S.sound; localSave(); sndShow(); if (S.sound) { unlock(); tick(Wt); } };
 sndShow();
-function tab(which) { const m = which === "map"; $("tMap").setAttribute("aria-selected", m); $("tParts").setAttribute("aria-selected", !m); $("pMap").hidden = !m; $("pParts").hidden = m; }
-$("tMap").onclick = () => tab("map"); $("tParts").onclick = () => tab("parts");
+function tab(which) { for (const [t, p, n] of [["tMap", "pMap", "map"], ["tParts", "pParts", "parts"], ["tFav", "pFav", "fav"]]) { $(t).setAttribute("aria-selected", which === n); $(p).hidden = which !== n; } }
+$("tMap").onclick = () => tab("map"); $("tParts").onclick = () => tab("parts"); $("tFav").onclick = () => tab("fav");
 function sheet(name) {
   if (name) document.body.dataset.sheet = name; else delete document.body.dataset.sheet;
   document.querySelectorAll("#nav button").forEach(b => b.setAttribute("aria-pressed", b.dataset.sheet === name));
-  if (name === "map") tab("map"); if (name === "parts") tab("parts");
+  if (name === "map" || name === "parts" || name === "fav") tab(name);
 }
 $("nav").addEventListener("click", e => { const b = e.target.closest("button"); if (b) sheet(document.body.dataset.sheet === b.dataset.sheet ? "" : b.dataset.sheet); });
 $("scrim").onclick = () => sheet("");
